@@ -167,6 +167,7 @@ def control_loop(c):
     - Access sensor data via: c.sensor_values[index] and c.sensor_count
     """
     # Functions 
+    base_speed =2.5
     def is_on_black(sensor):
         return sensor <= 0.10
 
@@ -177,22 +178,22 @@ def control_loop(c):
 
     def move_forward(c):
         print("F")
-        set_motor(c, 2.0, 2.0)
+        set_motor(c, base_speed, base_speed)
 
 
     def turn_left(c):
         print("L")
-        set_motor(c, 0.0, 2.0)
+        set_motor(c, 0.0, base_speed)
 
 
     def turn_right(c):
         print("R")
-        set_motor(c, 2.0, 0.0)
+        set_motor(c, base_speed, 0.0)
 
 
     def turn_circle(c):
         print("C")
-        set_motor(c, -2.0, 2.0)
+        set_motor(c, -base_speed, base_speed)
 
 
     def stop(c):
@@ -251,9 +252,11 @@ def control_loop(c):
                 and is_on_white(sensor4)
                 and is_on_white(sensor5)
             ):
+                # stop(c)
+                # time.sleep(0.1)
                 turn_circle(c)  # or turn_left(c)
 
-        time.sleep(0.5)
+        time.sleep(0.4)
     # END
     """
     while c.running:
@@ -323,7 +326,7 @@ def main():
             else:
                 print("Waiting for sensor data...")
 
-            time.sleep(0.5)  # Update display every 200ms
+            time.sleep(0.4)  # Update display every 200ms
     except KeyboardInterrupt:
         # Cleanup on Ctrl+C
         print("Disconnecting...")
