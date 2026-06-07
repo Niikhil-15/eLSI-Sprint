@@ -166,99 +166,28 @@ def control_loop(c):
     - set_motor(c, left_speed, right_speed): Control motor speeds
     - Access sensor data via: c.sensor_values[index] and c.sensor_count
     """
-    # Functions 
-    base_speed =2.5
     def is_on_black(sensor):
         return sensor <= 0.10
 
-
     def is_on_white(sensor):
-        return sensor >= 0.30
-
-
-    def move_forward(c):
-        print("F")
+        return sensor >= 0.40
+    base_speed = 4.5
+    turn_speed = 1.5
+    def move_forward():
         set_motor(c, base_speed, base_speed)
 
+    def turn_left():
+        set_motor(c, 0.0, turn_speed)
 
-    def turn_left(c):
-        print("L")
-        set_motor(c, 0.0, base_speed)
+    def turn_right():
+        set_motor(c, turn_speed, 0.0)
 
+    def turn_circle():
+        set_motor(c, -turn_speed, turn_speed)
 
-    def turn_right(c):
-        print("R")
-        set_motor(c, base_speed, 0.0)
-
-
-    def turn_circle(c):
-        print("C")
-        set_motor(c, -base_speed, base_speed)
-
-
-    def stop(c):
-        print("S")
+    def stop():
         set_motor(c, 0.0, 0.0)
-
-
-    # end
-
-    # LOOP
-    while c.running:
-
-        if c.sensor_count < 5:
-            time.sleep(0.05)
-            continue
-
-        sensor1 = c.sensor_values[0]  # Extreme Left
-        sensor2 = c.sensor_values[1]  # Left
-        sensor3 = c.sensor_values[2]  # Middle
-        sensor4 = c.sensor_values[3]  # Right
-        sensor5 = c.sensor_values[4]  # Extreme Right
-
-        print(
-            f"EL:{sensor1:.3f} "
-            f"L:{sensor2:.3f} "
-            f"M:{sensor3:.3f} "
-            f"R:{sensor4:.3f} "
-            f"ER:{sensor5:.3f}"
-        )
-
-        if is_on_black(sensor1):
-            turn_left(c)
-
-        else:
-
-            if is_on_black(sensor3) and is_on_white(sensor1):
-                move_forward(c)
-
-            elif (
-                is_on_white(sensor1)
-                and is_on_white(sensor3)
-                and is_on_black(sensor5)
-            ):
-                turn_right(c)
-
-            elif is_on_black(sensor2):
-                turn_left(c)
-
-            elif is_on_black(sensor4):
-                turn_right(c)
-
-            elif (
-                is_on_white(sensor1)
-                and is_on_white(sensor2)
-                and is_on_white(sensor3)
-                and is_on_white(sensor4)
-                and is_on_white(sensor5)
-            ):
-                # stop(c)
-                # time.sleep(0.1)
-                turn_circle(c)  # or turn_left(c)
-
-        time.sleep(0.4)
-    # END
-    """
+    count =0
     while c.running:
         # TODO: Implement your robot control logic here
         #
@@ -269,24 +198,71 @@ def control_loop(c):
         #    set_motor(c, -1.5, 1.5)   # Turn left
         #    set_motor(c, 1.5, -1.5)   # Turn right
         #    set_motor(c, -1.5, -1.5)  # Move backward
+        # SPEED = 4          # motor speed for straight movement
+        # TURN_SPEED = 1.5     # motor speed during turn
+        # STRAIGHT_TIME = 8.7  # seconds to drive one side — tune this
+        # TURN_TIME = 2.27     # seconds for a 90° right turn — tune this
 
-        # Default behavior: Stop the robot
-        # Replace this with your control logic
-        left_corner = c.sensor_values[0]
-        left = c.sensor_values[1]
-        middle = c.sensor_values[2]
-        right = c.sensor_values[3]
-        right_corner = c.sensor_values[4]
-        print(left_corner,left,middle,right,right_corner)
-        if middle < 0.01:
-            set_motor(c, 2.0, 2.0)
+        # for _ in range(4):
+        #     # Drive forward
+        #     set_motor(c, SPEED, SPEED)
+        #     time.sleep(STRAIGHT_TIME)
+
+        #     # Turn left 90°
+        #     set_motor(c, -TURN_SPEED, TURN_SPEED)
+        #     time.sleep(TURN_TIME)
+
+        # # Stop at starting position
+        # set_motor(c, 0, 0)
+        # # c.running = False  # or just let it exit naturally
+        # # Default behavior: Stop the robot
+        # # Replace this with your control logic
+
+        
+        sensor1 = c.sensor_values[0]  # Extreme Left
+        sensor2 = c.sensor_values[1]  # Left
+        sensor3 = c.sensor_values[2]  # Middle
+        sensor4 = c.sensor_values[3]  # Right
+        sensor5 = c.sensor_values[4]  # Extreme Right
+        # if count == 4:
+        #     set_motor(c,0.0,0.0)
+        if (is_on_white(sensor1) and is_on_white(sensor2) and
+                is_on_white(sensor3) and is_on_white(sensor4) and is_on_white(sensor5)):
+            count+=1
+            turn_left()
+
+        # elif 
+        else:
+            # Normal line following
+            if is_on_black(sensor3):
+                # print(count)
+                if count//9 == 4:
+                    stop()
+                else:
+                    move_forward()
+
+            elif is_on_black(sensor2):
+                turn_left()
+
+            elif is_on_black(sensor4):
+                turn_right()
+
+            elif is_on_black(sensor1):
+                turn_left()
+
+            elif is_on_black(sensor5):
+                turn_right()
+
+            else:
+                # Lost the line completely
+                turn_left()
         
 
 
-       
-        
-        time.sleep(2.0)  # Wait 2 seconds before next iteration
-"""
+        # if count == 4:
+        #     stop()
+        time.sleep(0.3)  # Wait 2 seconds before next iteration
+
 
 def main():
     """
@@ -326,7 +302,7 @@ def main():
             else:
                 print("Waiting for sensor data...")
 
-            time.sleep(0.4)  # Update display every 200ms
+            time.sleep(0.2)  # Update display every 200ms
     except KeyboardInterrupt:
         # Cleanup on Ctrl+C
         print("Disconnecting...")
