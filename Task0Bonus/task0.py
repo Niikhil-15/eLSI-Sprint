@@ -182,9 +182,6 @@ def control_loop(c):
     def turn_right():
         set_motor(c, turn_speed, 0.0)
 
-    def turn_circle():
-        set_motor(c, -turn_speed, turn_speed)
-
     def stop():
         set_motor(c, 0.0, 0.0)
     count =0
@@ -218,44 +215,45 @@ def control_loop(c):
         # # Default behavior: Stop the robot
         # # Replace this with your control logic
 
-        
-        sensor1 = c.sensor_values[0]  # Extreme Left
-        sensor2 = c.sensor_values[1]  # Left
-        sensor3 = c.sensor_values[2]  # Middle
-        sensor4 = c.sensor_values[3]  # Right
-        sensor5 = c.sensor_values[4]  # Extreme Right
-        # if count == 4:
-        #     set_motor(c,0.0,0.0)
-        if (is_on_white(sensor1) and is_on_white(sensor2) and
-                is_on_white(sensor3) and is_on_white(sensor4) and is_on_white(sensor5)):
-            count+=1
-            turn_left()
+     #======= Using Sensor =============#
+     
+        # sensor1 = c.sensor_values[0]  # Extreme Left
+        # sensor2 = c.sensor_values[1]  # Left
+        # sensor3 = c.sensor_values[2]  # Middle
+        # sensor4 = c.sensor_values[3]  # Right
+        # sensor5 = c.sensor_values[4]  # Extreme Right
+        # # if count == 4:
+        # #     set_motor(c,0.0,0.0)
+        # if (is_on_white(sensor1) and is_on_white(sensor2) and
+        #         is_on_white(sensor3) and is_on_white(sensor4) and is_on_white(sensor5)):
+        #     count+=1
+        #     turn_left()
 
-        # elif 
-        else:
-            # Normal line following
-            if is_on_black(sensor3):
-                # print(count)
-                if count//9 == 4:
-                    stop()
-                else:
-                    move_forward()
+        # # elif 
+        # else:
+        #     # Normal line following
+        #     if is_on_black(sensor3):
+        #         # print(count)
+        #         if count//9 == 4:
+        #             stop()
+        #         else:
+        #             move_forward()
 
-            elif is_on_black(sensor2):
-                turn_left()
+        #     elif is_on_black(sensor2):
+        #         turn_left()
 
-            elif is_on_black(sensor4):
-                turn_right()
+        #     elif is_on_black(sensor4):
+        #         turn_right()
 
-            elif is_on_black(sensor1):
-                turn_left()
+        #     elif is_on_black(sensor1):
+        #         turn_left()
 
-            elif is_on_black(sensor5):
-                turn_right()
+        #     elif is_on_black(sensor5):
+        #         turn_right()
 
-            else:
-                # Lost the line completely
-                turn_left()
+        #     else:
+        #         # Lost the line completely
+        #         turn_left()
         
 
 
