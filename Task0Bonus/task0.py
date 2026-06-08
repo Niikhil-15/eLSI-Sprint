@@ -195,25 +195,27 @@ def control_loop(c):
         #    set_motor(c, -1.5, 1.5)   # Turn left
         #    set_motor(c, 1.5, -1.5)   # Turn right
         #    set_motor(c, -1.5, -1.5)  # Move backward
-        # SPEED = 4          # motor speed for straight movement
-        # TURN_SPEED = 1.5     # motor speed during turn
-        # STRAIGHT_TIME = 8.7  # seconds to drive one side — tune this
-        # TURN_TIME = 2.27     # seconds for a 90° right turn — tune this
+        SPEED = 10          # motor speed for straight movement
+        TURN_SPEED = 2.7     # motor speed during turn
+        STRAIGHT_TIME = 3.5  # seconds to drive one side — tune this
+        TURN_TIME = 0.008     # seconds for a 90° right turn — tune this
 
-        # for _ in range(4):
-        #     # Drive forward
-        #     set_motor(c, SPEED, SPEED)
-        #     time.sleep(STRAIGHT_TIME)
+        set_motor(c, SPEED,SPEED)
+        time.sleep(STRAIGHT_TIME)
+        set_motor(c,-TURN_SPEED,TURN_SPEED)
+        time.sleep(TURN_TIME)
+        count += 1
 
-        #     # Turn left 90°
-        #     set_motor(c, -TURN_SPEED, TURN_SPEED)
-        #     time.sleep(TURN_TIME)
+        # Stop at starting position
+        print(count)
+        if count == 4:
+            set_motor(c, 0, 0)
+            disconnect(c)
 
-        # # Stop at starting position
-        # set_motor(c, 0, 0)
-        # # c.running = False  # or just let it exit naturally
-        # # Default behavior: Stop the robot
-        # # Replace this with your control logic
+        time.sleep(1)
+        # c.running = False  # or just let it exit naturally
+        # Default behavior: Stop the robot
+        # Replace this with your control logic
 
      #======= Using Sensor =============#
      
