@@ -166,24 +166,24 @@ def control_loop(c):
     - set_motor(c, left_speed, right_speed): Control motor speeds
     - Access sensor data via: c.sensor_values[index] and c.sensor_count
     """
-    def is_on_black(sensor):
-        return sensor <= 0.10
+    # def is_on_black(sensor):
+    #     return sensor <= 0.10
 
-    def is_on_white(sensor):
-        return sensor >= 0.40
-    base_speed = 4.5
-    turn_speed = 1.5
-    def move_forward():
-        set_motor(c, base_speed, base_speed)
+    # def is_on_white(sensor):
+    #     return sensor >= 0.40
+    # base_speed = 4.5
+    # turn_speed = 1.5
+    # def move_forward():
+    #     set_motor(c, base_speed, base_speed)
 
-    def turn_left():
-        set_motor(c, 0.0, turn_speed)
+    # def turn_left():
+    #     set_motor(c, 0.0, turn_speed)
 
-    def turn_right():
-        set_motor(c, turn_speed, 0.0)
+    # def turn_right():
+    #     set_motor(c, turn_speed, 0.0)
 
-    def stop():
-        set_motor(c, 0.0, 0.0)
+    # def stop():
+    #     set_motor(c, 0.0, 0.0)
     count =0
     while c.running:
         # TODO: Implement your robot control logic here
