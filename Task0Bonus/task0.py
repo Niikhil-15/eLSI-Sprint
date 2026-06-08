@@ -182,9 +182,6 @@ def control_loop(c):
     def turn_right():
         set_motor(c, turn_speed, 0.0)
 
-    def turn_circle():
-        set_motor(c, -turn_speed, turn_speed)
-
     def stop():
         set_motor(c, 0.0, 0.0)
     count =0
@@ -218,7 +215,8 @@ def control_loop(c):
         # # Default behavior: Stop the robot
         # # Replace this with your control logic
 
-        
+     #======= Using Sensor =============#
+     
         sensor1 = c.sensor_values[0]  # Extreme Left
         sensor2 = c.sensor_values[1]  # Left
         sensor3 = c.sensor_values[2]  # Middle

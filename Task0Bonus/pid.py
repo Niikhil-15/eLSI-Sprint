@@ -11,8 +11,8 @@ setpoint = 10.0     # Target position
 x = 0.0             # Initial position
 
 # PID gains (tune these!)
-Kp = 1.0
-Ki = 0.5
+Kp = 2.0
+Ki = 0.0
 Kd = 0.5
 
 
