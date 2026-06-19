@@ -44,8 +44,8 @@ def control_loop(sensors):
       3. Drive the wheels differentially:
     """
     # ----- placeholder: drive straight slowly. REPLACE THIS. -----
-    base_speed = 4.0
-    kp = 2.0
+    base_speed = 6.0
+    kp = 2.5
     weights = {'left_corner': -2, 'left': -1, 'middle': 0,
          'right': 1, 'right_corner': 2}
     weighted_sum = sum(weights[name] * s for name, s in sensors.items())
