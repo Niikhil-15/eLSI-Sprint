@@ -45,6 +45,14 @@ def control_loop(sensors):
     """
     # ----- placeholder: drive straight slowly. REPLACE THIS. -----
     base_speed = 2.0
+    kp = 0
+    # Weights
+    lc = -2
+    l = -1
+    m = 0
+    r = 1
+    rc = 2
+    error = kp*()
     left = base_speed
     right = base_speed
     return left, right
