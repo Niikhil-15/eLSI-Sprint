@@ -36,16 +36,19 @@ def control_loop(sensors):
     global last_error
     global lost_count
 
-    # ---------- PID Parameters ----------
-    kp = 1.2
-    ki = 0.0
-    kd = 0.35
+    # ---------------- PID Parameters ----------------
+    kp = 1.0
+    ki = 0.05
+    kd = 0.9
+
+    dt = 0.05                     # Simulation step (50 ms)
 
     max_speed = 6.0
-    integral_limit = 50.0
+    integral_limit = 20.0
+
     line_lost_threshold = 0.05
     search_after = 8
-    search_speed = 1.5
+    search_speed = 1.0
 
     weights = {
         'left_corner': -2,
@@ -55,32 +58,42 @@ def control_loop(sensors):
         'right_corner': 2
     }
 
-    # ---------- Calculate Error ----------
-    total = sum(sensors.values())
+    # ---------------- Sensor Processing ----------------
+    ordered = sorted(sensors.values())
+    background = ordered[len(ordered) // 2]
 
+    line_strength = {
+        name: abs(value - background)
+        for name, value in sensors.items()
+    }
+
+    total = sum(line_strength.values())
+
+    # ---------------- Error Calculation ----------------
     if total > line_lost_threshold:
+
         weighted_sum = sum(
-            weights[name] * sensors[name]
+            weights[name] * line_strength[name]
             for name in SENSOR_ORDER
         )
 
-        # Normalized error (-2 to +2)
+        # Normalize error to approximately [-2, 2]
         error = weighted_sum / total
 
         lost_count = 0
 
-        # Update integral only when line is visible
-        integral += error
+        # Integrate only while line is visible
+        integral += error * dt
         integral = max(-integral_limit,
                        min(integral_limit, integral))
 
     else:
-        # Line temporarily lost
+        # Temporarily lost line
         error = last_error
         lost_count += 1
 
-    # ---------- PID ----------
-    derivative = error - last_error
+    # ---------------- PID ----------------
+    derivative = (error - last_error) / dt
 
     correction = (
         kp * error +
@@ -89,26 +102,29 @@ def control_loop(sensors):
     )
 
     # Limit correction
-    correction = max(-4.0, min(4.0, correction))
+    # correction = max(-4.5, min(4.5, correction))
 
     last_error = error
 
-    # ---------- Search Behaviour ----------
+    # ---------------- Search Mode ----------------
     if lost_count > search_after:
+
         direction = 1 if last_error >= 0 else -1
 
-        left = search_speed * (1 + 0.6 * direction)
-        right = search_speed * (1 - 0.6 * direction)
+        left = search_speed * (1 + 0.5 * direction)
+        right = search_speed * (1 - 0.5 * direction)
 
         return left, right
 
-    # ---------- Dynamic Base Speed ----------
-    base_speed = max(2.0, 4.0 - abs(error))
+    # ---------------- Dynamic Speed ----------------
+    # Fast on straights, slow on turns
+    base_speed = 2.0 - 0.5 * abs(error)
+    base_speed = max(1.8, min(2.0, base_speed))
 
     left = base_speed + correction
     right = base_speed - correction
 
-    # Clamp wheel speeds
+    # Clamp motor speeds
     left = max(-max_speed, min(max_speed, left))
     right = max(-max_speed, min(max_speed, right))
 
