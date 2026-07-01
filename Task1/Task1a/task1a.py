@@ -51,10 +51,10 @@ def control_loop(sensors):
     global last_error
     global lost_count
 
-    base_speed = 2.0
-    kp = 1.5
+    base_speed = 1.4
+    kp = 0.75
     ki = 0.0
-    kd = 0.2
+    kd = 0.3
 
     max_speed = 6.0          # clamp limit for final wheel speeds
     integral_limit = 50.0    # anti-windup clamp
@@ -76,7 +76,7 @@ def control_loop(sensors):
     if total > line_lost_threshold:
         # Normal case: at least one sensor sees the line
         weighted_sum = sum(weights[name] * s for name, s in line_strength.items())
-        error = weighted_sum
+        error = weighted_sum/total
         lost_count = 0
     else:
         # Edge case: no sensor differs from background at all - this is
