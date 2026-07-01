@@ -32,80 +32,83 @@ last_error = 0
 lost_count = 0
 
 def control_loop(sensors):
-    """Return (left_speed, right_speed) for the current sensor reading.
-
-    `sensors` is a dict, e.g.:
-        {'left_corner': 0.02, 'left': 0.41, 'middle': 0.95,
-         'right': 0.05, 'right_corner': 0.01}
-
-    ------------------------------------------------------------------
-    TODO (participants): implement your PID line-following controller.
-    ------------------------------------------------------------------
-    A typical approach:
-      1. Turn the 5 readings into ONE line-position error
-      2. Feed that error through a PID controller:
-      3. Drive the wheels differentially:
-    """
-    # ----- placeholder: drive straight slowly. REPLACE THIS. -----
     global integral
     global last_error
     global lost_count
 
-    base_speed = 2.0
-    kp = 1.5
+    # ---------- PID Parameters ----------
+    kp = 1.2
     ki = 0.0
-    kd = 0.2
+    kd = 0.35
 
-    max_speed = 6.0          # clamp limit for final wheel speeds
-    integral_limit = 50.0    # anti-windup clamp
+    max_speed = 6.0
+    integral_limit = 50.0
     line_lost_threshold = 0.05
-    search_after = 8         # frames before treating a gap as full line loss
+    search_after = 8
     search_speed = 1.5
 
-    weights = {'left_corner': -2, 'left': -1, 'middle': 0,
-         'right': 1, 'right_corner': 2}
+    weights = {
+        'left_corner': -2,
+        'left': -1,
+        'middle': 0,
+        'right': 1,
+        'right_corner': 2
+    }
 
-    ordered = sorted(sensors.values())
-    background = ordered[len(ordered) // 2]
-    # print("bg=", background)
-    line_strength = {name: abs(value - background) for name, value in sensors.items()}
-    # print(line_strength.values())
-
-    total = sum(line_strength.values())
+    # ---------- Calculate Error ----------
+    total = sum(sensors.values())
 
     if total > line_lost_threshold:
-        # Normal case: at least one sensor sees the line
-        weighted_sum = sum(weights[name] * s for name, s in line_strength.items())
-        error = weighted_sum
+        weighted_sum = sum(
+            weights[name] * sensors[name]
+            for name in SENSOR_ORDER
+        )
+
+        # Normalized error (-2 to +2)
+        error = weighted_sum / total
+
         lost_count = 0
+
+        # Update integral only when line is visible
+        integral += error
+        integral = max(-integral_limit,
+                       min(integral_limit, integral))
+
     else:
-        # Edge case: no sensor differs from background at all - this is
-        # either a dash gap or the robot has fully left the line.
+        # Line temporarily lost
         error = last_error
         lost_count += 1
 
-    integral += error
-    # Edge case: clamp integral so it can't wind up unboundedly while
-    # the line is lost, or during a long sustained turn.
-    integral = max(-integral_limit, min(integral_limit, integral))
-
+    # ---------- PID ----------
     derivative = error - last_error
-    correction = (kp * error) + (ki * integral) + (kd * derivative)
+
+    correction = (
+        kp * error +
+        ki * integral +
+        kd * derivative
+    )
+
+    # Limit correction
+    correction = max(-4.0, min(4.0, correction))
+
     last_error = error
 
-    # Edge case: gap has lasted too long to be a normal dash - actively
-    # search toward the last known direction instead of driving blind
-    # on a stale error.
+    # ---------- Search Behaviour ----------
     if lost_count > search_after:
-        direction = 1.0 if error >= 0 else -1.0
+        direction = 1 if last_error >= 0 else -1
+
         left = search_speed * (1 + 0.6 * direction)
         right = search_speed * (1 - 0.6 * direction)
+
         return left, right
+
+    # ---------- Dynamic Base Speed ----------
+    base_speed = max(2.0, 4.0 - abs(error))
 
     left = base_speed + correction
     right = base_speed - correction
 
-    # Edge case: clamp final speeds to a safe motor range.
+    # Clamp wheel speeds
     left = max(-max_speed, min(max_speed, left))
     right = max(-max_speed, min(max_speed, right))
 
