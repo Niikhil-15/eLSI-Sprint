@@ -51,10 +51,10 @@ def control_loop(sensors):
     global last_error
     global lost_count
 
-    base_speed = 1.4
-    kp = 0.75
-    ki = 0.0
-    kd = 0.3
+    base_speed = 3.0
+    kp = 0.85
+    ki = 0.01
+    kd = 0.6
 
     max_speed = 6.0          # clamp limit for final wheel speeds
     integral_limit = 50.0    # anti-windup clamp
@@ -64,10 +64,15 @@ def control_loop(sensors):
 
     weights = {'left_corner': -2, 'left': -1, 'middle': 0,
          'right': 1, 'right_corner': 2}
+    print(sensors.values())
+    # mean = sum(sensors.values())/5
+    # print("Mean-",mean)
 
     ordered = sorted(sensors.values())
     background = ordered[len(ordered) // 2]
-    # print("bg=", background)
+    # sensor_list = list(sensors.values())
+    # background = sensor_list[-1] - Bad Idea
+    print("bg=", background)
     line_strength = {name: abs(value - background) for name, value in sensors.items()}
     # print(line_strength.values())
 
