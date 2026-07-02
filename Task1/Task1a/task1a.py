@@ -30,7 +30,8 @@ SENSOR_ORDER = ['left_corner', 'left', 'middle', 'right', 'right_corner']
 integral = 0
 last_error = 0
 lost_count = 0
-
+lock_dur = 0
+lock_bg = 0.02
 def control_loop(sensors):
     """Return (left_speed, right_speed) for the current sensor reading.
 
@@ -50,29 +51,42 @@ def control_loop(sensors):
     global integral
     global last_error
     global lost_count
+    global lock_dur
+    global lock_bg
 
-    base_speed = 3.0
-    kp = 0.85
-    ki = 0.01
-    kd = 0.6
+
+    base_speed = 2.5
+    kp = 0.95
+    ki = 0.0
+    kd = 0.2
 
     max_speed = 6.0          # clamp limit for final wheel speeds
     integral_limit = 50.0    # anti-windup clamp
-    line_lost_threshold = 0.05
+    line_lost_threshold = 0.15
     search_after = 8         # frames before treating a gap as full line loss
     search_speed = 1.5
+    p_lock = 5
 
     weights = {'left_corner': -2, 'left': -1, 'middle': 0,
          'right': 1, 'right_corner': 2}
-    print(sensors.values())
+    # print(sensors.values())
     # mean = sum(sensors.values())/5
     # print("Mean-",mean)
+   
 
     ordered = sorted(sensors.values())
     background = ordered[len(ordered) // 2]
+    if background<0.03:
+        lock_dur+=1
+        if lock_dur>p_lock:
+            lock_bg=background
+
+
+
+
     # sensor_list = list(sensors.values())
     # background = sensor_list[-1] - Bad Idea
-    print("bg=", background)
+    # print("bg=", background)
     line_strength = {name: abs(value - background) for name, value in sensors.items()}
     # print(line_strength.values())
 
@@ -101,8 +115,10 @@ def control_loop(sensors):
     # Edge case: gap has lasted too long to be a normal dash - actively
     # search toward the last known direction instead of driving blind
     # on a stale error.
+    if (sensors["left_corner"]+sensors["left"]+sensors["middle"])<0.09 and (sensors["right_corner"]+sensors["right"])>1.4:
+        return -1.0,1.0
     if lost_count > search_after:
-        direction = 1.0 if error >= 0 else -1.0
+        direction = -1.0 if error >= 0 else 1.0
         left = search_speed * (1 + 0.6 * direction)
         right = search_speed * (1 - 0.6 * direction)
         return left, right
