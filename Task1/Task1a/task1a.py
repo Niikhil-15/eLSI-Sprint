@@ -30,6 +30,18 @@ SENSOR_ORDER = ['left_corner', 'left', 'middle', 'right', 'right_corner']
 integral = 0
 last_error = 0
 lost_count = 0
+base_speed = 4.0
+kp = 1.3
+ki = 0.0
+kd = 0.87
+
+max_speed = 6.0          # clamp limit for final wheel speeds
+integral_limit = 50.0    # anti-windup clamp
+line_lost_threshold = 0.15
+search_after = 4         # frames before treating a gap as full line loss
+search_speed = 1.5
+weights = {'left_corner': -2, 'left': -1, 'middle': 0,
+         'right': 1, 'right_corner': 2}
 
 def control_loop(sensors):
     """Return (left_speed, right_speed) for the current sensor reading.
@@ -47,76 +59,96 @@ def control_loop(sensors):
       3. Drive the wheels differentially:
     """
     # ----- placeholder: drive straight slowly. REPLACE THIS. -----
-    global integral
-    global last_error
+
     global lost_count
 
-    base_speed = 2.5
-    kp = 0.95
-    ki = 0.0
-    kd = 0.7
 
-    max_speed = 6.0          # clamp limit for final wheel speeds
-    integral_limit = 50.0    # anti-windup clamp
-    line_lost_threshold = 0.15
-    search_after = 8         # frames before treating a gap as full line loss
-    search_speed = 1.5
-
-    weights = {'left_corner': -2, 'left': -1, 'middle': 0,
-         'right': 1, 'right_corner': 2}
-    # print(sensors.values())
-    # mean = sum(sensors.values())/5
-    # print("Mean-",mean)
+    global max_speed         # clamp limit for final wheel speeds
+    global integral_limit    # anti-windup clamp
+    global line_lost_threshold 
+    global search_after       # frames before treating a gap as full line loss
+    global search_speed 
+    global weights
 
     ordered = sorted(sensors.values())
     background = ordered[len(ordered) // 2]
-    # sensor_list = list(sensors.values())
-    # background = sensor_list[-1] - Bad Idea
-    # print("bg=", background)
     line_strength = {name: abs(value - background) for name, value in sensors.items()}
-    # print(line_strength.values())
 
-    total = sum(line_strength.values())
+    def pid_control(line_strength):
+        global kp 
+        global ki
+        global kd 
+        global integral
+        global last_error
+        global base_speed
 
-    if total > line_lost_threshold:
-        # Normal case: at least one sensor sees the line
+        total = sum(line_strength.values())
         weighted_sum = sum(weights[name] * s for name, s in line_strength.items())
         error = weighted_sum/total
-        lost_count = 0
-    else:
-        # Edge case: no sensor differs from background at all - this is
-        # either a dash gap or the robot has fully left the line.
-        error = last_error
-        lost_count += 1
-
-    integral += error
-    # Edge case: clamp integral so it can't wind up unboundedly while
-    # the line is lost, or during a long sustained turn.
-    integral = max(-integral_limit, min(integral_limit, integral))
-
-    derivative = error - last_error
-    correction = (kp * error) + (ki * integral) + (kd * derivative)
-    last_error = error
-
-    # Edge case: gap has lasted too long to be a normal dash - actively
-    # search toward the last known direction instead of driving blind
-    # on a stale error.
-    if (sensors["left_corner"]+sensors["left"]+sensors["middle"])<0.09 and (sensors["right_corner"]+sensors["right"])>1.4:
-        return -1.0,1.0
-    if lost_count > search_after:
-        direction = -1.0 if error >= 0 else 1.0
-        left = search_speed * (1 + 0.6 * direction)
-        right = search_speed * (1 - 0.6 * direction)
+        derivative = error - last_error
+        correction = (kp * error) + (ki * integral) + (kd * derivative)
+        last_error = error
+        left = base_speed + correction
+        right = base_speed - correction
         return left, right
+    
+    # print("lost_count-",lost_count)
 
-    left = base_speed + correction
-    right = base_speed - correction
 
-    # Edge case: clamp final speeds to a safe motor range.
-    left = max(-max_speed, min(max_speed, left))
-    right = max(-max_speed, min(max_speed, right))
+    if sum(line_strength.values())>line_lost_threshold:
+        lost_count = 0
+        left,right=pid_control(line_strength)
+        # print(f"Left {left} Right {right}")
+        # time.sleep(0.001)
+        return left,right
+    else :
+        if last_error < 0:
+            return -search_speed, search_speed   # rotate right
+        elif last_error > 0:
+            return search_speed, -search_speed   # rotate left
+        else:
+            return -search_speed, search_speed   # default direction
+        # lost_count+=1
 
-    return left, right
+        # if lost_count <= search_after:
+            # Grace period: line probably still nearby (gap, dash, noise).
+            # Keep coasting gently in the last known direction instead of
+            # immediately spinning — cheaper to recover from if line reappears.
+        #     if last_error < 0:
+        #         return base_speed * 0.5, base_speed * 0.5 - abs(last_error) * 2
+        #     elif last_error > 0:
+        #         return base_speed * 0.5 + abs(last_error) * 2, base_speed * 0.5
+        #     else:
+        #         return base_speed * 0.5, base_speed * 0.5
+
+        # else:
+            # Grace period expired — commit to a full rotational search
+        #     if last_error < 0:
+        #         return -search_speed, search_speed   # rotate right
+        #     elif last_error > 0:
+        #         return search_speed, -search_speed   # rotate left
+        #     else:
+        #         return search_speed, -search_speed   # default direction
+        # else :
+        #     left,right = pid_control(line_strength)
+        #     return left,right
+
+        
+
+    # else: 
+    #     if last_error < 0:
+    #         # // line was drifting left, so it went missing while turning left
+    #         lost_count-=1
+    #         return -search_speed,search_speed
+    #     elif last_error > 0:
+    #         # // line was drifting right, so it went missing while turning right
+    #         lost_count-=1
+    #         return search_speed,-search_speed
+    #     else:
+    #         # // no history yet, default search direction
+    #         return -search_speed,search_speed
+
+    
 def main():
     client = CoppeliaClient(host="127.0.0.1", port=50002)
     client.connect()
