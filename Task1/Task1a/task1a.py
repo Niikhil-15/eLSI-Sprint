@@ -27,120 +27,128 @@ from connector_task1a import CoppeliaClient
 # Each value is in [0.0, 1.0]; a higher value means the line is detected.
 SENSOR_ORDER = ['left_corner', 'left', 'middle', 'right', 'right_corner']
 
-running_min = {}
-running_max = {}
-integral = 0.0
-last_error = 0.0
+integral = 0
+last_error = 0
 lost_count = 0
-line_is_high = None      # current committed polarity
-pending_vote = None      # candidate polarity being tested
-pending_streak = 0       # how many consecutive frames pending_vote has held
+base_speed = 4.0
+kp = 1.3
+ki = 0.0
+kd = 0.87
 
+max_speed = 6.0          # clamp limit for final wheel speeds
+integral_limit = 50.0    # anti-windup clamp
+line_lost_threshold = 0.15
+search_after = 4         # frames before treating a gap as full line loss
+search_speed = 1.5
+weights = {'left_corner': -2, 'left': -1, 'middle': 0,
+         'right': 1, 'right_corner': 2}
 
 def control_loop(sensors):
-    global integral, last_error, lost_count
-    global running_min, running_max
-    global line_is_high, pending_vote, pending_streak
+    """Return (left_speed, right_speed) for the current sensor reading.
 
-    base_speed = 3.0
-    kp = 1.2
-    ki = 0.01
-    kd = 0.31
+    `sensors` is a dict, e.g.:
+        {'left_corner': 0.02, 'left': 0.41, 'middle': 0.95,
+         'right': 0.05, 'right_corner': 0.01}
 
-    max_speed = 6.0
-    integral_limit = 50.0
-    line_lost_threshold = 0.05
-    search_after = 8
-    search_speed = 1.5
-    flip_confirm_frames = 6   # frames a new polarity must hold before we commit
-                               # (must be longer than any corner's full-coverage blip,
-                               # shorter than time spent crossing onto new surface)
+    ------------------------------------------------------------------
+    TODO (participants): implement your PID line-following controller.
+    ------------------------------------------------------------------
+    A typical approach:
+      1. Turn the 5 readings into ONE line-position error
+      2. Feed that error through a PID controller:
+      3. Drive the wheels differentially:
+    """
+    # ----- placeholder: drive straight slowly. REPLACE THIS. -----
 
-    weights = {'left_corner': -2, 'left': -1, 'middle': 0,
-               'right': 1, 'right_corner': 2}
+    global lost_count
 
-    # --- running min/max per sensor, for normalization only ---
-    for name, val in sensors.items():
-        if name not in running_min:
-            running_min[name] = val
-            running_max[name] = val
-        else:
-            if val < running_min[name]:
-                running_min[name] = val
-            if val > running_max[name]:
-                running_max[name] = val
 
-    raw_frac = {}
-    for name, val in sensors.items():
-        lo, hi = running_min[name], running_max[name]
-        if hi - lo < 1e-6:
-            raw_frac[name] = 0.5
-        else:
-            f = (val - lo) / (hi - lo)
-            raw_frac[name] = 0.0 if f < 0.0 else (1.0 if f > 1.0 else f)
+    global max_speed         # clamp limit for final wheel speeds
+    global integral_limit    # anti-windup clamp
+    global line_lost_threshold 
+    global search_after       # frames before treating a gap as full line loss
+    global search_speed 
+    global weights
 
-    # --- per-frame candidate vote (minority side = line) ---
-    high_count = sum(1 for f in raw_frac.values() if f > 0.5)
-    vote = high_count < (len(raw_frac) / 2)
+    ordered = sorted(sensors.values())
+    background = ordered[len(ordered) // 2]
+    line_strength = {name: abs(value - background) for name, value in sensors.items()}
 
-    if line_is_high is None:
-        # very first frame: no committed polarity yet, trust the vote directly
-        line_is_high = vote
-        pending_vote = vote
-        pending_streak = 0
-    elif vote == line_is_high:
-        # agrees with what we already believe -> nothing pending
-        pending_vote = None
-        pending_streak = 0
-    else:
-        # disagrees with committed polarity -> track how long this persists
-        if vote == pending_vote:
-            pending_streak += 1
-        else:
-            pending_vote = vote
-            pending_streak = 1
+    def pid_control(line_strength):
+        global kp 
+        global ki
+        global kd 
+        global integral
+        global last_error
+        global base_speed
 
-        if pending_streak >= flip_confirm_frames:
-            # sustained disagreement (real crossover, not a corner blip) -> commit
-            line_is_high = vote
-            pending_vote = None
-            pending_streak = 0
-
-    line_strength = {
-        name: (f if line_is_high else (1.0 - f))
-        for name, f in raw_frac.items()
-    }
-
-    total = sum(line_strength.values())
-
-    if total > line_lost_threshold:
+        total = sum(line_strength.values())
         weighted_sum = sum(weights[name] * s for name, s in line_strength.items())
-        error = weighted_sum / total
-        lost_count = 0
-    else:
-        error = last_error
-        lost_count += 1
-
-    integral += error
-    integral = max(-integral_limit, min(integral_limit, integral))
-
-    derivative = error - last_error
-    correction = (kp * error) + (ki * integral) + (kd * derivative)
-    last_error = error
-
-    if lost_count > search_after:
-        direction = 1.0 if error >= 0 else -1.0
-        left = search_speed * (1 + 0.6 * direction)
-        right = search_speed * (1 - 0.6 * direction)
+        error = weighted_sum/total
+        derivative = error - last_error
+        correction = (kp * error) + (ki * integral) + (kd * derivative)
+        last_error = error
+        left = base_speed + correction
+        right = base_speed - correction
         return left, right
+    
+    # print("lost_count-",lost_count)
 
-    left = base_speed + correction
-    right = base_speed - correction
 
-    left = max(-max_speed, min(max_speed, left))
-    right = max(-max_speed, min(max_speed, right))
+    if sum(line_strength.values())>line_lost_threshold:
+        lost_count = 0
+        left,right=pid_control(line_strength)
+        # print(f"Left {left} Right {right}")
+        # time.sleep(0.001)
+        return left,right
+    else :
+        if last_error < 0:
+            return -search_speed, search_speed   # rotate right
+        elif last_error > 0:
+            return search_speed, -search_speed   # rotate left
+        else:
+            return -search_speed, search_speed   # default direction
+        # lost_count+=1
 
-    return left, right
+        # if lost_count <= search_after:
+            # Grace period: line probably still nearby (gap, dash, noise).
+            # Keep coasting gently in the last known direction instead of
+            # immediately spinning — cheaper to recover from if line reappears.
+        #     if last_error < 0:
+        #         return base_speed * 0.5, base_speed * 0.5 - abs(last_error) * 2
+        #     elif last_error > 0:
+        #         return base_speed * 0.5 + abs(last_error) * 2, base_speed * 0.5
+        #     else:
+        #         return base_speed * 0.5, base_speed * 0.5
+
+        # else:
+            # Grace period expired — commit to a full rotational search
+        #     if last_error < 0:
+        #         return -search_speed, search_speed   # rotate right
+        #     elif last_error > 0:
+        #         return search_speed, -search_speed   # rotate left
+        #     else:
+        #         return search_speed, -search_speed   # default direction
+        # else :
+        #     left,right = pid_control(line_strength)
+        #     return left,right
+
+        
+
+    # else: 
+    #     if last_error < 0:
+    #         # // line was drifting left, so it went missing while turning left
+    #         lost_count-=1
+    #         return -search_speed,search_speed
+    #     elif last_error > 0:
+    #         # // line was drifting right, so it went missing while turning right
+    #         lost_count-=1
+    #         return search_speed,-search_speed
+    #     else:
+    #         # // no history yet, default search direction
+    #         return -search_speed,search_speed
+
+    
 def main():
     client = CoppeliaClient(host="127.0.0.1", port=50002)
     client.connect()
